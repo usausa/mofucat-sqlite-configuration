@@ -35,8 +35,7 @@ internal sealed class SqliteConfigurationProvider : ConfigurationProvider, IConf
         var builder = new SqliteConnectionStringBuilder
         {
             DataSource = options.Path,
-            Pooling = true,
-            Cache = SqliteCacheMode.Shared
+            Pooling = true
         };
         connectionString = builder.ConnectionString;
 
@@ -236,8 +235,14 @@ internal sealed class SqliteConfigurationProvider : ConfigurationProvider, IConf
         value switch
         {
             null => null,
+            string s => s,
             bool b => b ? "true" : "false",
-            _ => Convert.ToString(value, CultureInfo.InvariantCulture)
+            byte[] bytes => Convert.ToBase64String(bytes),
+            DateTime or DateTimeOffset or DateOnly or TimeOnly => ((IFormattable)value).ToString("O", CultureInfo.InvariantCulture),
+            Uri uri => uri.OriginalString,
+            CultureInfo culture => culture.Name,
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            _ => throw new NotSupportedException($"Value type is not supported. type=[{value.GetType()}]")
         };
 
     private static void AddParameter(DbCommand command, string name, object? value)
@@ -254,8 +259,12 @@ internal sealed class SqliteConfigurationProvider : ConfigurationProvider, IConf
         con.Open();
 
         using var pragma = con.CreateCommand();
-        pragma.CommandText = "PRAGMA journal_mode=WAL";
-        _ = pragma.ExecuteScalar();
+        pragma.CommandText = "PRAGMA schema_version";
+        if (pragma.ExecuteScalar() is 0L)
+        {
+            pragma.CommandText = "PRAGMA journal_mode=WAL";
+            _ = pragma.ExecuteScalar();
+        }
 
         using var cmd = con.CreateCommand();
         cmd.CommandText = $"CREATE TABLE IF NOT EXISTS {quotedTableName} (Key TEXT NOT NULL COLLATE NOCASE PRIMARY KEY, Value TEXT)";

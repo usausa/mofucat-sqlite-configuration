@@ -18,6 +18,13 @@ builder.Configuration.AddSqliteConfiguration(options =>
 });
 ```
 
+Register the operator to inject it.
+
+```csharp
+builder.Services.AddSingleton<IConfigurationOperator>(static p =>
+    ((IConfigurationRoot)p.GetRequiredService<IConfiguration>()).GetConfigurationOperator());
+```
+
 ### Update configuration
 
 ```csharp

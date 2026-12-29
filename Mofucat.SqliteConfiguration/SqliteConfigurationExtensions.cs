@@ -29,5 +29,6 @@ public static class SqliteConfigurationExtensions
     }
 
     public static IConfigurationOperator GetConfigurationOperator(this IConfigurationRoot configuration) =>
-        configuration.Providers.OfType<IConfigurationOperator>().First();
+        configuration.Providers.OfType<IConfigurationOperator>().FirstOrDefault() ??
+        throw new InvalidOperationException("SQLite configuration is not registered.");
 }
